@@ -7,8 +7,8 @@ const RECONNECT_MAX_MS = 2 * 60_000;
 /** Keeps a WebSocket open that says when another device has changed the vault. */
 export class LiveUpdates {
   private socket: WebSocket | null = null;
-  private reconnect: ReturnType<typeof setTimeout> | null = null;
-  private ping: ReturnType<typeof setInterval> | null = null;
+  private reconnect: number | null = null;
+  private ping: number | null = null;
   private answered = true;
   private failures = 0;
   private stopped = true;
@@ -33,14 +33,14 @@ export class LiveUpdates {
   /** Reconnects without waiting if the connection is down. Does nothing while stopped. */
   connect(): void {
     if (this.stopped || this.socket) return;
-    if (this.reconnect !== null) clearTimeout(this.reconnect);
+    if (this.reconnect !== null) window.clearTimeout(this.reconnect);
     this.reconnect = null;
     const socket = this.createSocket(this.url, [WS_PROTOCOL, toBase64Url(utf8(this.token))]);
     this.socket = socket;
     socket.onopen = () => {
       this.failures = 0;
       this.answered = true;
-      this.ping = setInterval(() => this.checkAlive(), PING_MS);
+      this.ping = window.setInterval(() => this.checkAlive(), PING_MS);
       this.onRemoteChange(); // Something may have changed while disconnected.
     };
     socket.onmessage = (event) => {
@@ -58,7 +58,7 @@ export class LiveUpdates {
 
   stop(): void {
     this.stopped = true;
-    if (this.reconnect !== null) clearTimeout(this.reconnect);
+    if (this.reconnect !== null) window.clearTimeout(this.reconnect);
     const socket = this.socket;
     this.cleanUp();
     socket?.close();
@@ -82,11 +82,11 @@ export class LiveUpdates {
     this.cleanUp();
     if (this.stopped) return;
     const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_MIN_MS * 2 ** this.failures++);
-    this.reconnect = setTimeout(() => this.connect(), delay * (0.5 + Math.random() / 2));
+    this.reconnect = window.setTimeout(() => this.connect(), delay * (0.5 + Math.random() / 2));
   }
 
   private cleanUp(): void {
-    if (this.ping !== null) clearInterval(this.ping);
+    if (this.ping !== null) window.clearInterval(this.ping);
     this.ping = null;
     this.socket = null;
   }

@@ -6,7 +6,10 @@ import { ObsidianFs } from "../src/obsidian-fs.ts";
 import { SyncScheduler } from "../src/scheduler.ts";
 import { StateStore } from "../src/state-store.ts";
 
-beforeEach(() => void vi.useFakeTimers());
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("window", globalThis);
+});
 afterEach(() => void vi.useRealTimers());
 
 describe("SyncScheduler", () => {

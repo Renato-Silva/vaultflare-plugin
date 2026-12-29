@@ -3,7 +3,7 @@ const RETRY_MAX_MS = 5 * 60_000;
 
 /** Runs one sync at a time, merges bursts of requests, and backs off after failures. */
 export class SyncScheduler {
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timer: number | null = null;
   private due = Infinity;
   private postponable = false;
   private running: Promise<void> | null = null;
@@ -27,11 +27,11 @@ export class SyncScheduler {
     const due = Date.now() + delayMs;
     if (this.timer !== null) {
       if (!(postpone && this.postponable) && due >= this.due) return;
-      clearTimeout(this.timer);
+      window.clearTimeout(this.timer);
     }
     this.due = due;
     this.postponable = postpone;
-    this.timer = setTimeout(() => void this.start(), delayMs);
+    this.timer = window.setTimeout(() => void this.start(), delayMs);
   }
 
   /** Syncs right away, or waits for the current sync and then runs another. */
@@ -85,7 +85,7 @@ export class SyncScheduler {
   }
 
   private clear(): void {
-    if (this.timer !== null) clearTimeout(this.timer);
+    if (this.timer !== null) window.clearTimeout(this.timer);
     this.timer = null;
     this.due = Infinity;
   }

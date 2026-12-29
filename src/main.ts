@@ -76,7 +76,7 @@ export default class VaultflarePlugin extends Plugin {
   override async onload(): Promise<void> {
     const saved = (await this.loadData()) as Partial<Settings> | null;
     this.settings = { serverUrl: "", vaultId: "", connection: null, autoSync: true, excludedFolders: [], ...saved };
-    this.deviceId = this.app.loadLocalStorage(DEVICE_ID_KEY) ?? crypto.randomUUID();
+    this.deviceId = (this.app.loadLocalStorage(DEVICE_ID_KEY) as string | null) ?? crypto.randomUUID();
     this.app.saveLocalStorage(DEVICE_ID_KEY, this.deviceId);
     const folder = this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`;
     this.store = new StateStore(this.app.vault.adapter, `${folder}/sync-state.json`, this.deviceId);
@@ -104,12 +104,14 @@ export default class VaultflarePlugin extends Plugin {
     this.registerEvent(this.app.vault.on("modify", edited));
     this.registerEvent(this.app.vault.on("delete", edited));
     this.registerEvent(this.app.vault.on("rename", edited));
+    // Always the main window, even if a popout window has focus.
+    const mainDocument = this.app.workspace.containerEl.ownerDocument;
     const resumed = () => {
-      if (document.visibilityState !== "visible") return;
+      if (mainDocument.visibilityState !== "visible") return;
       if (this.settings.autoSync) this.session?.live.connect();
       this.auto(REMOTE_DELAY_MS);
     };
-    this.registerDomEvent(document, "visibilitychange", resumed);
+    this.registerDomEvent(mainDocument, "visibilitychange", resumed);
     this.registerDomEvent(window, "online", resumed);
     this.registerInterval(window.setInterval(() => this.auto(0), POLL_MS));
     await this.openSession();

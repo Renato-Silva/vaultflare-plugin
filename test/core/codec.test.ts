@@ -55,7 +55,7 @@ describe("helpers", () => {
   });
   it("names conflict copies", () => {
     const at = new Date(2026, 0, 2, 3, 4);
-    expect(conflictPath("a.b/note.md", "My: Phone", at)).toBe("a.b/note (conflict 2026-01-02 0304 My Phone).md");
+    expect(conflictPath("a.b/note.md", "My: \u0007Phone\n", at)).toBe("a.b/note (conflict 2026-01-02 0304 My Phone).md");
     expect(conflictPath("a.b/README", "", at, 1)).toBe("a.b/README (conflict 2026-01-02 0304 device 2)");
   });
   it("matches excluded folders by whole segment", () => {

@@ -48,15 +48,41 @@ export function serializeState(state: SyncState): string {
   return JSON.stringify({ ...state, version: 1, files: [...state.files], pending: [...state.pending] });
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+function isSyncedFile(v: unknown): v is SyncedFile {
+  return isObject(v) && typeof v.hash === "string" && [v.seq, v.mtime, v.size].every((n) => typeof n === "number");
+}
+function isRemoteEntry(v: unknown): v is RemoteEntry {
+  return isObject(v) && typeof v.fileId === "string" && typeof v.seq === "number" && typeof v.meta === "string"
+    && (v.blobId === null || typeof v.blobId === "string");
+}
+
+/** Reads what `[...map]` wrote. Returns null if any entry is invalid. */
+function parseMap<T>(value: unknown, isValue: (v: unknown) => v is T): Map<string, T> | null {
+  if (!Array.isArray(value)) return null;
+  const map = new Map<string, T>();
+  for (const pair of value as unknown[]) {
+    if (!Array.isArray(pair)) return null;
+    const [key, item] = pair as unknown[];
+    if (typeof key !== "string" || !isValue(item)) return null;
+    map.set(key, item);
+  }
+  return map;
+}
+
 /** Returns null for unreadable state. Starting over is safe: files are compared, never assumed deleted. */
 export function parseState(text: string): SyncState | null {
+  let raw: unknown;
   try {
-    const raw = JSON.parse(text);
-    if (raw.version !== 1 || typeof raw.epoch !== "string" || typeof raw.cursor !== "number") return null;
-    return { epoch: raw.epoch, cursor: raw.cursor, files: new Map(raw.files), pending: new Map(raw.pending) };
+    raw = JSON.parse(text);
   } catch {
     return null;
   }
+  if (!isObject(raw) || raw.version !== 1 || typeof raw.epoch !== "string" || typeof raw.cursor !== "number") return null;
+  const files = parseMap(raw.files, isSyncedFile);
+  const pending = parseMap(raw.pending, isRemoteEntry);
+  return files && pending && { epoch: raw.epoch, cursor: raw.cursor, files, pending };
 }
 
 export interface SyncReport {
@@ -306,12 +332,12 @@ export class SyncEngine {
     });
     for (const chunk of chunks(plan.upload, UPLOAD_CHUNK)) {
       await this.upload(chunk);
-      for (const _ of chunk) await step();
+      for (let i = 0; i < chunk.length; i++) await step();
     }
     // Remote deletions go last, so other devices see a renamed file's new path before losing the old one.
     for (const chunk of chunks(plan.removeRemote, MAX_CHANGES_PER_COMMIT)) {
       await this.removeRemote(chunk);
-      for (const _ of chunk) await step();
+      for (let i = 0; i < chunk.length; i++) await step();
     }
   }
 

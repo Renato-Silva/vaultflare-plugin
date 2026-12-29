@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { MassDeleteError, PlainCodec, utf8, VaultResetError } from "../../src/core/index.ts";
+import { MassDeleteError, parseState, PlainCodec, serializeState, utf8, VaultResetError } from "../../src/core/index.ts";
 import { Device, FakeRemote, MemoryFs } from "./support.ts";
 
 let remote: FakeRemote;
@@ -205,7 +205,7 @@ describe("safety", () => {
     expect(a.fs.text("a.md")).toBe("x");
   });
 
-  it.each(["../evil.md", ".obsidian/plugins/x/main.js", "/etc/x", "a/../../b.md", "C:/x", "a\\b.md"])(
+  it.each(["../evil.md", ".obsidian/plugins/x/main.js", "/etc/x", "a/../../b.md", "C:/x", "a\\b.md", "a\0b.md"])(
     "refuses the remote path %s", async (path) => {
       const codec = new PlainCodec();
       const content = utf8("evil");
@@ -244,6 +244,22 @@ describe("safety", () => {
     await expect(a.sync()).rejects.toThrow("connection lost");
     expect(await a.sync()).toMatchObject({ conflicts: [], incomplete: false });
     expect(a.fs.snapshot()).toEqual({ "a.md": "x" });
+  });
+});
+
+describe("saved state", () => {
+  it("round-trips, and rejects damaged data", async () => {
+    await shared("a.md", "x");
+    a.state.pending.set("f", { fileId: "f", seq: 9, meta: "m", blobId: null });
+    const text = serializeState(a.state);
+    expect(parseState(text)).toEqual(a.state);
+    const raw = JSON.parse(text) as Record<string, unknown>;
+    const damaged = [
+      { version: 2 }, { cursor: "1" }, { files: null }, { files: [["a.md"]] }, { files: [["a.md", { hash: 1 }]] },
+      { pending: [["f", { fileId: "f" }]] }, { pending: ["f"] },
+    ];
+    for (const change of damaged) expect(parseState(JSON.stringify({ ...raw, ...change })), JSON.stringify(change)).toBeNull();
+    for (const bad of ["", "null", "[]", text.slice(0, -5)]) expect(parseState(bad)).toBeNull();
   });
 });
 
