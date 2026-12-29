@@ -1,0 +1,50 @@
+# Vaultflare
+
+Sync your Obsidian vault across desktop and mobile through a Cloudflare Worker you own. End-to-end encryption is optional.
+
+## Set up
+
+1. Deploy the server from [vaultflare-worker](https://github.com/Renato-Silva/vaultflare-worker). It needs a Cloudflare account with R2 turned on. Save the access token you choose.
+2. Install the plugin on each device. Download `main.js` and `manifest.json` from the latest release into `<your vault>/.obsidian/plugins/vaultflare/`, then enable Vaultflare under Community plugins.
+3. Open the plugin's settings, choose Connect, and enter the Worker's URL, the access token and a vault name. Use the same vault name on every device.
+
+Obsidian 1.11.4 or later is required.
+
+Back up your vault before connecting it for the first time.
+
+## How it behaves
+
+- **Edits on two devices:** changes to different lines of a Markdown or text file are merged. If they overlap, or the file is another type, both versions are kept and one is named `Note (conflict <date> <device>).md`.
+- **Edit and delete:** the edit wins.
+- **Deletions** from other devices go to the trash you chose in Obsidian. If more than half of the synced files (and at least 10) disappear from a device, sync pauses and asks first.
+- **Old versions** stay on the server for 30 days (configurable on the Worker), so that devices that were offline can still merge. There is no screen for browsing them yet.
+- **Mobile** syncs only while Obsidian is open.
+
+## Not synced
+
+- The `.obsidian` folder, other dotfiles, and empty folders.
+- Files larger than 95 MB.
+
+Renames are synced as a delete and a create. If a note is renamed on one device while being edited on another, you end up with both.
+
+## Security
+
+- The plugin connects only to the server URL you enter. It has no telemetry.
+- The access token gives full access to every vault on the Worker. It is kept in Obsidian's secret storage, as is the passphrase, and not in the plugin folder.
+- With encryption off, anyone with access to the Cloudflare account can read your files.
+- With encryption on, names and contents are encrypted with AES-256-GCM. Keys come from your passphrase through PBKDF2-SHA256 (600,000 iterations) and HKDF. The server still sees the number of files, their approximate sizes, and when they change. It could also withhold changes or present an old version as current.
+- Turning encryption on later replaces the remote vault. Other devices then have to reconnect with the passphrase.
+- The encryption has not been independently audited.
+
+## Development
+
+```sh
+npm install
+npm run dev        # rebuilds dist/ on change
+npm test
+npm run typecheck
+```
+
+`src/core` holds the protocol, encryption and sync engine, and does not depend on Obsidian. `src/core/protocol.ts` must stay identical to `src/protocol.ts` in vaultflare-worker.
+
+To release, update the version in `manifest.json`, `package.json` and `versions.json`, then push a tag with the same version and no `v`. The release workflow does the rest.

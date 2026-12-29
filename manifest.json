@@ -1,0 +1,9 @@
+{
+  "id": "vaultflare",
+  "name": "Vaultflare",
+  "version": "0.1.0",
+  "minAppVersion": "1.11.4",
+  "description": "Sync your vault across devices through your own Cloudflare Worker, with optional end-to-end encryption.",
+  "author": "Vaultflare contributors",
+  "isDesktopOnly": false
+}
